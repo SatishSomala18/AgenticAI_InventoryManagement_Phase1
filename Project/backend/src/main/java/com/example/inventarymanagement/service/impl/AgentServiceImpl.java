@@ -22,60 +22,59 @@ import java.util.regex.Pattern;
  * Phase 3 inventory agent — routes questions to all 5 Phase-3 tools.
  *
  * Tool mapping:
- *   get_low_stock_alerts   -> isLowStockQuestion
- *   get_product_stock      -> isProductStockQuestion
- *   get_supplier_catalog   -> isSupplierQuestion
- *   get_dashboard_stats    -> isDashboardQuestion
- *   search_inventory_policy-> handlePolicy (RAG fallback)
+ * get_low_stock_alerts -> isLowStockQuestion
+ * get_product_stock -> isProductStockQuestion
+ * get_supplier_catalog -> isSupplierQuestion
+ * get_dashboard_stats -> isDashboardQuestion
+ * search_inventory_policy-> handlePolicy (RAG fallback)
  */
 @Service
 public class AgentServiceImpl implements AgentService {
 
     private static final Logger logger = LoggerFactory.getLogger(AgentServiceImpl.class);
 
-    private static final String TOOL_LOW_STOCK   = "get_low_stock_alerts";
-    private static final String TOOL_PRODUCT     = "get_product_stock";
-    private static final String TOOL_SUPPLIER    = "get_supplier_catalog";
-    private static final String TOOL_DASHBOARD   = "get_dashboard_stats";
-    private static final String TOOL_POLICY      = "search_inventory_policy";
+    private static final String TOOL_LOW_STOCK = "get_low_stock_alerts";
+    private static final String TOOL_PRODUCT = "get_product_stock";
+    private static final String TOOL_SUPPLIER = "get_supplier_catalog";
+    private static final String TOOL_DASHBOARD = "get_dashboard_stats";
+    private static final String TOOL_POLICY = "search_inventory_policy";
 
     // Matches SKU-XXX-NNNN format anywhere in the question
-    private static final Pattern SKU_PATTERN =
-            Pattern.compile("SKU-[A-Z]{2,5}-\\d{4}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SKU_PATTERN = Pattern.compile("SKU-[A-Z]{2,5}-\\d{4}", Pattern.CASE_INSENSITIVE);
 
     // Prefixes used to extract product name from natural-language questions
     private static final String[] PRODUCT_NAME_TRIGGERS = {
-        "availability of ", "stock of ", "stock for ", "stock level for ",
-        "stock level of ", "available for ", "how much ", "how many ",
-        "quantity of ", "quantity for ", "units of ", "current stock of ",
-        "current availability of ", "for product ", "for the product ",
-        "of product ", "the product ", "product called ", "item called ",
-        "item named ", "named ", "called "
+            "availability of ", "stock of ", "stock for ", "stock level for ",
+            "stock level of ", "available for ", "how much ", "how many ",
+            "quantity of ", "quantity for ", "units of ", "current stock of ",
+            "current availability of ", "for product ", "for the product ",
+            "of product ", "the product ", "product called ", "item called ",
+            "item named ", "named ", "called "
     };
 
     private static final String[] SUPPLIER_NAME_TRIGGERS = {
-        "who supplies ", "supplier for ", "supplier of ", "supplies ", "who sells ",
-        "supplier providing ", "source of ", "source for ", "sourced from ",
-        "vendor for ", "vendor of ", "procure ", "buy ", "purchase "
+            "who supplies ", "supplier for ", "supplier of ", "supplies ", "who sells ",
+            "supplier providing ", "source of ", "source for ", "sourced from ",
+            "vendor for ", "vendor of ", "procure ", "buy ", "purchase "
     };
 
-    private final ProductService  productService;
+    private final ProductService productService;
     private final SupplierService supplierService;
-    private final RagService      ragService;
+    private final RagService ragService;
 
     public AgentServiceImpl(ProductService productService,
-                             SupplierService supplierService,
-                             RagService ragService) {
-        this.productService  = productService;
+            SupplierService supplierService,
+            RagService ragService) {
+        this.productService = productService;
         this.supplierService = supplierService;
-        this.ragService      = ragService;
+        this.ragService = ragService;
     }
 
     @Override
     public RagAskResponse ask(String question) {
         if (question == null || question.isBlank()) {
             return new RagAskResponse(
-                "Please ask a question about inventory, stock levels, or procurement policy.");
+                    "Please ask a question about inventory, stock levels, or procurement policy.");
         }
 
         String q = question.toLowerCase();
@@ -97,7 +96,7 @@ public class AgentServiceImpl implements AgentService {
     }
 
     // ------------------------------------------------------------------
-    // Question classifiers  (order: most-specific first)
+    // Question classifiers (order: most-specific first)
     // ------------------------------------------------------------------
 
     private boolean isSupplierQuestion(String q) {
@@ -187,7 +186,8 @@ public class AgentServiceImpl implements AgentService {
 
         // Try SKU pattern
         Matcher m = SKU_PATTERN.matcher(question.toUpperCase());
-        if (m.find()) return m.group();
+        if (m.find())
+            return m.group();
 
         // Try supplier-specific triggers
         for (String trigger : SUPPLIER_NAME_TRIGGERS) {
@@ -202,36 +202,41 @@ public class AgentServiceImpl implements AgentService {
         return extractProductName(question);
     }
 
-    /** Remove trailing punctuation and filler words from extracted name. */
+    /** Remove trailing punctuation and common filler words from an extracted product name. */
     private String cleanExtractedName(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        // Remove trailing punctuation
+        if (raw == null || raw.isBlank())
+            return null;
         String cleaned = raw.replaceAll("[?!.,;:]+$", "").trim();
-        // Remove leading "the ", "a ", "an "
-        cleaned = cleaned.replaceAll("(?i)^(the |a |an )", "").trim();
-        // Truncate at first sentence-ending punctuation or newline
+        // Strip multi-word fillers before single-word ones to avoid partial stripping
+        cleaned = cleaned.replaceAll("(?i)^(the product |the item |an item )", "").trim();
+        cleaned = cleaned.replaceAll("(?i)^(the |a |an |product |item |products |items )", "").trim();
         int end = cleaned.indexOf('\n');
-        if (end > 0) cleaned = cleaned.substring(0, end).trim();
+        if (end > 0)
+            cleaned = cleaned.substring(0, end).trim();
         return cleaned.isBlank() ? null : cleaned;
     }
 
     /** Find the best matching product from a list by name substring or SKU. */
     private ProductResponse findProduct(List<ProductResponse> all, String searchTerm) {
-        if (searchTerm == null || searchTerm.isBlank()) return null;
+        if (searchTerm == null || searchTerm.isBlank())
+            return null;
         String term = searchTerm.toLowerCase();
 
         // 1. Exact SKU match
         for (ProductResponse p : all) {
-            if (term.equalsIgnoreCase(p.getSku())) return p;
+            if (term.equalsIgnoreCase(p.getSku()))
+                return p;
         }
         // 2. Name contains whole search term
         for (ProductResponse p : all) {
-            if (p.getName() != null && p.getName().toLowerCase().contains(term)) return p;
+            if (p.getName() != null && p.getName().toLowerCase().contains(term))
+                return p;
         }
         // 3. All significant words appear in name
         String[] words = term.split("\\s+");
         for (ProductResponse p : all) {
-            if (p.getName() == null) continue;
+            if (p.getName() == null)
+                continue;
             String name = p.getName().toLowerCase();
             boolean allMatch = true;
             for (String word : words) {
@@ -240,7 +245,8 @@ public class AgentServiceImpl implements AgentService {
                     break;
                 }
             }
-            if (allMatch) return p;
+            if (allMatch)
+                return p;
         }
         return null;
     }
@@ -268,7 +274,9 @@ public class AgentServiceImpl implements AgentService {
     // Tool handlers
     // ------------------------------------------------------------------
 
-    /** Tool: get_product_stock — look up a specific product's stock by name or SKU. */
+    /**
+     * Tool: get_product_stock — look up a specific product's stock by name or SKU.
+     */
     private RagAskResponse handleProductStock(String question, String q) {
         try {
             String searchTerm = extractProductName(question);
@@ -293,7 +301,9 @@ public class AgentServiceImpl implements AgentService {
         }
     }
 
-    /** Tool: get_supplier_catalog — find who supplies a product and what they carry. */
+    /**
+     * Tool: get_supplier_catalog — find who supplies a product and what they carry.
+     */
     private RagAskResponse handleSupplierCatalog(String question, String q) {
         try {
             String searchTerm = extractProductNameForSupplier(question);
@@ -312,7 +322,8 @@ public class AgentServiceImpl implements AgentService {
                 // Get the supplier's full catalog
                 Long supplierId = product.getSupplierId();
                 String supplierName = product.getSupplierName() != null
-                        ? product.getSupplierName() : "Supplier #" + supplierId;
+                        ? product.getSupplierName()
+                        : "Supplier #" + supplierId;
 
                 if (supplierId == null) {
                     String answer = "Product " + product.getName()
@@ -320,8 +331,7 @@ public class AgentServiceImpl implements AgentService {
                     return new RagAskResponse(answer, List.of(), false, "/suppliers");
                 }
 
-                List<SupplierCatalogItemResponse> catalog =
-                        supplierService.getSupplierCatalog(supplierId);
+                List<SupplierCatalogItemResponse> catalog = supplierService.getSupplierCatalog(supplierId);
                 String answer = formatSupplierCatalogAnswer(product, supplierName, catalog);
                 logger.info("agent.tool poc_id=POC-07 tool={} product={} supplier={}",
                         TOOL_SUPPLIER, product.getSku(), supplierName);
@@ -369,12 +379,14 @@ public class AgentServiceImpl implements AgentService {
     private RagAskResponse handlePolicy(String question) {
         try {
             logger.info("agent.tool poc_id=POC-07 tool={}", TOOL_POLICY);
-            return ragService.ask(question);
+            RagAskResponse result = ragService.ask(question);
+            return result != null ? result
+                    : new RagAskResponse("I don't have that information in the inventory manual.");
         } catch (Exception ex) {
             logger.warn("agent.rag_error reason={}", ex.getMessage());
             return new RagAskResponse(
-                "I couldn't retrieve an answer right now. "
-                + "The knowledge base may be starting up. Please try again.");
+                    "I couldn't retrieve an answer right now. "
+                    + "The knowledge base may be starting up. Please try again.");
         }
     }
 
@@ -383,16 +395,16 @@ public class AgentServiceImpl implements AgentService {
     // ------------------------------------------------------------------
 
     private String formatProductStockAnswer(ProductResponse p) {
-        int available  = p.getQuantityAvailable() != null ? p.getQuantityAvailable() : 0;
-        int onHand     = p.getQuantityOnHand()     != null ? p.getQuantityOnHand()     : 0;
-        int reserved   = p.getQuantityReserved()   != null ? p.getQuantityReserved()   : 0;
-        int reorderPt  = p.getReorderPoint()       != null ? p.getReorderPoint()       : 0;
-        int reorderQty = p.getReorderQuantity()    != null ? p.getReorderQuantity()    : 0;
-        String uom     = p.getUnitOfMeasure()      != null ? p.getUnitOfMeasure()      : "units";
+        int available = p.getQuantityAvailable() != null ? p.getQuantityAvailable() : 0;
+        int onHand = p.getQuantityOnHand() != null ? p.getQuantityOnHand() : 0;
+        int reserved = p.getQuantityReserved() != null ? p.getQuantityReserved() : 0;
+        int reorderPt = p.getReorderPoint() != null ? p.getReorderPoint() : 0;
+        int reorderQty = p.getReorderQuantity() != null ? p.getReorderQuantity() : 0;
+        String uom = p.getUnitOfMeasure() != null ? p.getUnitOfMeasure() : "units";
 
         StringBuilder sb = new StringBuilder();
         sb.append("Stock details for ").append(p.getName())
-          .append(" (").append(p.getSku()).append("):\n\n");
+                .append(" (").append(p.getSku()).append("):\n\n");
         sb.append("• On hand:        ").append(onHand).append(" ").append(uom).append("\n");
         sb.append("• Available:      ").append(available).append(" ").append(uom).append("\n");
         sb.append("• Reserved:       ").append(reserved).append(" ").append(uom).append("\n");
@@ -413,11 +425,11 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private String formatSupplierCatalogAnswer(ProductResponse product,
-                                                String supplierName,
-                                                List<SupplierCatalogItemResponse> catalog) {
+            String supplierName,
+            List<SupplierCatalogItemResponse> catalog) {
         StringBuilder sb = new StringBuilder();
         sb.append(product.getName()).append(" (").append(product.getSku())
-          .append(") is supplied by ").append(supplierName).append(".\n\n");
+                .append(") is supplied by ").append(supplierName).append(".\n\n");
 
         if (catalog == null || catalog.isEmpty()) {
             sb.append("No catalog items found for this supplier.");
@@ -425,11 +437,14 @@ public class AgentServiceImpl implements AgentService {
         }
 
         sb.append(supplierName).append(" also carries ").append(catalog.size())
-          .append(" product").append(catalog.size() == 1 ? "" : "s").append(":\n\n");
+                .append(" product").append(catalog.size() == 1 ? "" : "s").append(":\n\n");
 
         int shown = 0;
         for (SupplierCatalogItemResponse item : catalog) {
-            if (shown++ >= 15) { sb.append("  ... and more.\n"); break; }
+            if (shown++ >= 15) {
+                sb.append("  ... and more.\n");
+                break;
+            }
             sb.append("• ").append(item.getSku()).append(": ").append(item.getName());
             if (item.getUnitCost() != null) {
                 sb.append(" — \u20b9").append(String.format("%,.2f", item.getUnitCost()));
@@ -446,9 +461,11 @@ public class AgentServiceImpl implements AgentService {
         StringBuilder sb = new StringBuilder(suppliers.size() + " supplier")
                 .append(suppliers.size() == 1 ? "" : "s").append(" registered:\n\n");
         for (SupplierResponse s : suppliers) {
-            sb.append("• ").append(s.getName())
-              .append(" (").append(s.getSupplierCode()).append(")");
-            if (!Boolean.TRUE.equals(s.getActive())) sb.append(" [inactive]");
+            String name = s.getName() != null ? s.getName() : "Unknown Supplier";
+            String code = s.getSupplierCode() != null ? s.getSupplierCode() : "N/A";
+            sb.append("• ").append(name).append(" (").append(code).append(")");
+            if (!Boolean.TRUE.equals(s.getActive()))
+                sb.append(" [inactive]");
             sb.append("\n");
         }
         return sb.toString().trim();
@@ -458,7 +475,7 @@ public class AgentServiceImpl implements AgentService {
         String cat = category != null ? category.name().replace("_", " ") + " " : "";
         if (products.isEmpty()) {
             return "Good news — no " + cat.toLowerCase()
-                + "products are currently below their reorder point. All stock levels are healthy.";
+                    + "products are currently below their reorder point. All stock levels are healthy.";
         }
         long oos = products.stream()
                 .filter(p -> p.getQuantityAvailable() != null && p.getQuantityAvailable() == 0)
@@ -466,26 +483,27 @@ public class AgentServiceImpl implements AgentService {
 
         StringBuilder sb = new StringBuilder();
         sb.append(products.size()).append(" ").append(cat).append("product")
-          .append(products.size() == 1 ? " is" : "s are")
-          .append(" below their reorder point");
-        if (oos > 0) sb.append(" (").append(oos).append(" out of stock — urgent)");
+                .append(products.size() == 1 ? " is" : "s are")
+                .append(" below their reorder point");
+        if (oos > 0)
+            sb.append(" (").append(oos).append(" out of stock — urgent)");
         sb.append(":\n\n");
 
         for (ProductResponse p : products) {
             sb.append("• ").append(p.getSku()).append(": ").append(p.getName()).append("\n");
-            int av  = p.getQuantityAvailable() != null ? p.getQuantityAvailable() : 0;
-            int rp  = p.getReorderPoint()      != null ? p.getReorderPoint()      : 0;
-            String u = p.getUnitOfMeasure()    != null ? p.getUnitOfMeasure()     : "units";
+            int av = p.getQuantityAvailable() != null ? p.getQuantityAvailable() : 0;
+            int rp = p.getReorderPoint() != null ? p.getReorderPoint() : 0;
+            String u = p.getUnitOfMeasure() != null ? p.getUnitOfMeasure() : "units";
             if (av == 0) {
                 sb.append("  \u26a0 OUT OF STOCK — immediate action required\n");
             } else {
                 sb.append("  Available: ").append(av).append(" ").append(u)
-                  .append(" | Reorder point: ").append(rp).append(" ").append(u)
-                  .append(" | Deficit: ").append(Math.max(0, rp - av)).append(" ").append(u).append("\n");
+                        .append(" | Reorder point: ").append(rp).append(" ").append(u)
+                        .append(" | Deficit: ").append(Math.max(0, rp - av)).append(" ").append(u).append("\n");
             }
             if (p.getReorderQuantity() != null) {
                 sb.append("  Suggested order qty: ").append(p.getReorderQuantity())
-                  .append(" ").append(u).append("\n");
+                        .append(" ").append(u).append("\n");
             }
         }
         return sb.toString().trim();
@@ -496,22 +514,22 @@ public class AgentServiceImpl implements AgentService {
         sb.append("• Total products: ").append(dash.getTotalProducts()).append("\n");
         if (dash.getLowStockCount() > 0) {
             sb.append("• Low stock alerts: ").append(dash.getLowStockCount())
-              .append(" product").append(dash.getLowStockCount() == 1 ? "" : "s")
-              .append(" need attention\n");
+                    .append(" product").append(dash.getLowStockCount() == 1 ? "" : "s")
+                    .append(" need attention\n");
         } else {
             sb.append("• Low stock alerts: None — all stock levels healthy\n");
         }
         if (dash.getOutOfStockCount() > 0) {
             sb.append("• Out of stock: ").append(dash.getOutOfStockCount())
-              .append(" product").append(dash.getOutOfStockCount() == 1 ? "" : "s")
-              .append(" — immediate restocking required\n");
+                    .append(" product").append(dash.getOutOfStockCount() == 1 ? "" : "s")
+                    .append(" — immediate restocking required\n");
         } else {
             sb.append("• Out of stock: None\n");
         }
         sb.append("• Open purchase orders: ").append(dash.getOpenPoCount()).append("\n");
         if (dash.getTotalStockValue() != null) {
             sb.append("• Total stock value: \u20b9")
-              .append(String.format("%,.2f", dash.getTotalStockValue()));
+                    .append(String.format("%,.2f", dash.getTotalStockValue()));
         }
         return sb.toString().trim();
     }

@@ -24,7 +24,6 @@
 		<sonar.projectName>Inventory Management Phase3</sonar.projectName>
 		<sonar.token>squ_0dc818fdebc3d23c2df0c2443a940767c1a9f142</sonar.token>
 		<sonar.host.url>http://localhost:9001</sonar.host.url>
-		<sonar.branch.name>main</sonar.branch.name>
 		<sonar.scm.disabled>true</sonar.scm.disabled>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
